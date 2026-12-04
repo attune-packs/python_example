@@ -1,1 +1,2 @@
-attune-sdk[sensor]>=0.1.0
+attune-sdk[sensor]==0.5.12
+PyYAML>=6.0,<7

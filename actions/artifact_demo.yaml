@@ -3,8 +3,9 @@
 
 ref: python_example.artifact_demo
 label: "Artifact Demo"
-description: "Creates a file artifact (written directly to the shared volume) and a progress artifact, updating progress over multiple iterations"
+description: "Uploads a file artifact and updates a progress artifact over multiple iterations"
 enabled: true
+default_execution_permission_set_refs: [standard]
 
 # Runner type determines how the action is executed
 runner_type: python
@@ -51,10 +52,6 @@ output_schema:
   file_version_id:
     type: integer
     description: "ID of the file artifact version created for this execution"
-    required: true
-  file_path:
-    type: string
-    description: "Relative path of the file on the shared artifact volume"
     required: true
   progress_artifact_id:
     type: integer

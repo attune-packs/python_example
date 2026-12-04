@@ -12,7 +12,7 @@ This pack exercises as many parts of the Attune SDLC as possible:
 - **Python sensor** with SDK-managed notifier WebSocket lifecycle integration
 - **Trigger types** with structured payload schemas
 - **Rules** connecting triggers to actions with parameter mapping
-- **Keystore integration** for persistent sensor state across restarts
+- **Live cache integration** for persistent sensor state across restarts
 - **External Python dependency** (`attune-sdk[sensor]`)
 - **Per-rule scoped state** — each rule subscription gets its own counter
 
@@ -53,7 +53,7 @@ This pack exercises as many parts of the Attune SDLC as possible:
 
 | Ref | Description |
 |-----|-------------|
-| `python_example.counter_sensor` | Manages per-rule counters stored in the Attune keystore |
+| `python_example.counter_sensor` | Manages per-rule counters stored in a sensor-owned live cache |
 
 ### Rules
 
@@ -105,50 +105,21 @@ cp -r python_example /opt/attune/packs/python_example
 
 Declared in `requirements.txt`:
 
-- `attune-sdk[sensor]>=0.1.0` — sensor runtime, authenticated API client, and notifier WebSocket lifecycle handling
+- `attune-sdk[sensor]==0.5.12` — sensor runtime, authenticated API client, and notifier WebSocket lifecycle handling
 
-These are installed automatically when the pack is loaded by a Python worker with dependency management enabled.
+- `PyYAML>=6.0,<7` — YAML validation in the release tests.
+
+Attune installs these dependencies when preparing the pack or running its install tests.
 
 ## How It Works
 
 ### Counter Sensor Flow
 
-```
-┌──────────────────────────────────────────────────────────┐
-│                   counter_sensor.py                      │
-│                                                          │
-│  1. Startup: load ATTUNE_SENSOR_TRIGGERS bootstrap       │
-│  2. Listen: notifier WebSocket lifecycle updates         │
-│     for rule.created / rule.enabled / rule.disabled /    │
-│     rule.deleted messages                                │
-│  3. Per active rule, spawn a timer thread:               │
-│                                                          │
-│     ┌────────────────────────────────────────┐           │
-│     │  Timer Thread (1 tick/sec per rule)     │           │
-│     │                                        │           │
-│     │  GET /api/v1/keys/{canonical_ref}       │           │
-│     │  counter += 1                          │           │
-│     │  PUT /api/v1/keys/{canonical_ref}       │           │
-│     │  Sensor.emit(...) → emit event         │           │
-│     └────────────────────────────────────────┘           │
-│                                                          │
-│  4. On shutdown: stop all timer threads gracefully       │
-└──────────────────────────────────────────────────────────┘
-```
-
-### Keystore Key Naming
-
-Each rule gets its own counter key:
-
-```
-sensor.python_example.counter_sensor.counter_<24-character-rule-ref-hash>
-```
-
-For example, a rule with ref `python_example.count_and_log` stores its counter at:
-
-```
-sensor.python_example.counter_sensor.counter_0123456789abcdef01234567
-```
+The SDK reads initial rule bindings from stdin and receives lifecycle updates
+over the notifier WebSocket. Each active rule has one entry in the sensor-owned
+`counters` live cache, identified by the rule ref. The sensor saves the next
+counter using the cache revision and then emits the counter event. The revision
+check prevents concurrent polls from overwriting each other's state.
 
 ### Event Payload
 
@@ -323,8 +294,7 @@ attune action execute python_example.timeline_demo \
 ### Enable the rule to start the counter sensor loop
 
 ```bash
-# The rule is enabled by default when the pack is loaded.
-# To manually enable/disable:
+# The rule ships disabled. Enable it for the demo and disable it afterward.
 attune rule enable python_example.count_and_log
 attune rule disable python_example.count_and_log
 
@@ -356,14 +326,19 @@ The trigger supports per-rule configuration:
 ## Development
 
 ```bash
-# Run the sensor manually for testing
+# Run the release suite in a Python virtual environment
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+```
+
+```bash
+# Run the sensor manually with an empty bootstrap
 export ATTUNE_API_URL=http://localhost:8080
 export ATTUNE_API_TOKEN=<your-token>
 export ATTUNE_SENSOR_REF=python_example.counter_sensor
 export ATTUNE_SENSOR_ID=1
 export ATTUNE_NOTIFIER_WS_URL=ws://localhost:8081/ws
-export ATTUNE_SENSOR_TRIGGERS='[]'
-python3 sensors/counter_sensor.py
+printf '%s\n' '{"config": {}, "triggers": []}' | python3 sensors/counter_sensor.py
 
 # Run an action manually
 echo '{"name": "World"}' | python3 actions/hello.py

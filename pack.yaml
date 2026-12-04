@@ -1,10 +1,10 @@
 # Python Example Pack
-# Demonstrates Python actions, work queues, sensors, triggers, and keystore integration
+# Demonstrates Python actions, work queues, sensors, triggers, and live cache state
 
 ref: python_example
 label: "Python Example Pack"
-description: "Example pack demonstrating Python actions, work queues, and an SDK-based counter sensor with keystore integration"
-version: "1.0.1"
+description: "Example pack demonstrating Python actions, work queues, and an SDK-based counter sensor with live cache state"
+version: "1.0.2"
 license: MIT
 author: "Attune Team"
 email: "support@attune.io"
@@ -38,10 +38,10 @@ meta:
     - "work-queue"
     - "counter"
     - "sensor"
-    - "keystore"
+    - "cache"
     - "http"
   python_dependencies:
-    - "attune-sdk[sensor]>=0.1.0"
+    - "attune-sdk[sensor]==0.5.12"
   documentation_url: "https://github.com/attune-automation/pack-python-example"
   repository_url: "https://github.com/attune-automation/pack-python-example"
 

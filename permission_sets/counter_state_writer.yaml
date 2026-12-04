@@ -1,0 +1,10 @@
+ref: python_example.counter_state_writer
+label: Counter State Writer
+description: Read and update the example counter sensor's cache.
+grants:
+  - resource: caches
+    actions: [read, update]
+    constraints:
+      refs: [python_example.counter_state]
+      owner_types: [sensor]
+      owner_refs: [python_example.counter_sensor]

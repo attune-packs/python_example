@@ -36,7 +36,7 @@ class ReleaseTests(unittest.TestCase):
     def test_manifest_license_and_version(self):
         manifest = yaml.safe_load((ROOT / "pack.yaml").read_text())
         self.assertEqual(manifest["license"], "MIT")
-        self.assertEqual(manifest["version"], "1.0.1")
+        self.assertEqual(manifest["version"], "1.0.2")
 
     def test_yaml_syntax(self):
         for path in ROOT.rglob("*.yaml"):
