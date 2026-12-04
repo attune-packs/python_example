@@ -2,8 +2,7 @@
 """
 Artifact Demo Action - Python Example Pack
 
-Demonstrates creating file and progress artifacts with the Attune SDK artifact
-helpers.
+Demonstrates creating file and progress artifacts with the Attune API.
 
 Each iteration:
   1. Appends a line to an in-memory log
@@ -45,28 +44,7 @@ def main(iterations: int = 50, visibility: str = "private"):
     ctx = attune.context
     execution_id = _parse_execution_id(ctx.execution_id)
 
-    print(
-        f"Artifact demo starting: {iterations} iterations, visibility={visibility}, "
-        f"API at {ctx.api_url}, artifacts_dir={ctx.artifacts_dir}",
-        file=sys.stderr,
-    )
-
     file_ref = "python_example.artifact_demo.log"
-    file_allocation = attune.artifacts.allocate_file_version(
-        artifact_ref=file_ref,
-        visibility=visibility,
-        execution=execution_id,
-        content_type="text/plain",
-        name="Demo Log",
-        description="Log output from the artifact demo action",
-        retention_policy="versions",
-        retention_limit=10,
-    )
-    print(
-        f"Allocated file artifact ref={file_ref} id={file_allocation.artifact_id} "
-        f"version={file_allocation.version_id} path={file_allocation.file_path}",
-        file=sys.stderr,
-    )
 
     ts = int(time.time())
     ref_suffix = f"{execution_id}_{ts}" if execution_id else str(ts)
@@ -112,16 +90,33 @@ def main(iterations: int = 50, visibility: str = "private"):
             time.sleep(0.5)
 
     full_log = "\n".join(log_lines) + "\n"
-    full_file_path = file_allocation.write_text(full_log, encoding="utf-8")
-    print(f"Wrote {len(full_log)} bytes to {full_file_path}", file=sys.stderr)
+    upload_fields = {
+        "ref": file_ref,
+        "scope": "action",
+        "owner": ctx.action_ref,
+        "type": "file_text",
+        "visibility": visibility,
+        "name": "Demo Log",
+        "description": "Log output from the artifact demo action",
+        "retention_policy": "versions",
+        "retention_limit": "10",
+    }
+    if execution_id is not None:
+        upload_fields["execution"] = str(execution_id)
+    response = ctx.client.get_httpx_client().post(
+        f"/api/v1/artifacts/ref/{file_ref}/versions/upload",
+        data=upload_fields,
+        files={"file": ("demo.log", full_log.encode("utf-8"), "text/plain")},
+    )
+    response.raise_for_status()
+    version = response.json()["data"]
 
     elapsed = round(time.time() - start_time, 3)
     print(f"Artifact demo completed in {elapsed}s", file=sys.stderr)
     return {
-        "file_artifact_id": file_allocation.artifact_id,
+        "file_artifact_id": version["artifact"],
         "file_artifact_ref": file_ref,
-        "file_version_id": file_allocation.version_id,
-        "file_path": file_allocation.file_path,
+        "file_version_id": version["id"],
         "progress_artifact_id": progress_artifact.artifact_id,
         "iterations_completed": iterations,
         "visibility": visibility,

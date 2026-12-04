@@ -34,6 +34,8 @@ def main(failure_probability: float = 0.1, sleep_seconds: float = 0):
 
     return {
         "message": "Success! Did not fail this time.",
+        "succeeded": True,
+        "threshold": failure_probability,
         "failure_probability": failure_probability,
         "sleep_seconds": sleep_seconds,
         "roll": round(roll, 6),

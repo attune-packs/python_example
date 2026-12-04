@@ -1,0 +1,5 @@
+ref: python_example.counter_state
+namespace: counters
+owner_type: sensor
+owner_ref: python_example.counter_sensor
+mode: live
